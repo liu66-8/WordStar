@@ -1,0 +1,23 @@
+{
+    "name" : "单词星图",
+    "appid" : "HBuilder",
+    "version" : {
+        "name" : "1.0.0",
+        "code" : "1"
+    },
+    "description" : "英语单词学习软件",
+    "supportedOrientations" : "portrait",
+    "id" : "H52F5B0D0",
+    "launch_path" : "index.html",
+    "screenOrientation" : [ "portrait-primary" ],
+    "plus" : {
+        "distribute" : {
+            "ios" : {
+                "dSYMs" : false
+            },
+            "google" : {
+                "abiFilters" : [ "arm64-v8a" ]
+            }
+        }
+    }
+}

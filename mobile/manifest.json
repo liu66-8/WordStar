@@ -1,0 +1,19 @@
+{
+  "name": "单词星图",
+  "appid": "HBuilder",
+  "version": {
+    "name": "1.0.3",
+    "code": "3"
+  },
+  "description": "一款面向小学生的英语单词学习软件",
+  "supportedOrientations": "portrait",
+  "app-plus": {
+    "usingComponents": true,
+    "splashscreen": {
+      "autoclose": true,
+      "waiting": false
+    },
+    "modules": {},
+    "permissions": {}
+  }
+}

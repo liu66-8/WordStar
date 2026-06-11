@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>单词星图</title>
+  <style>
+    @keyframes pulse {
+      0% {
+        transform: scale(1);
+      }
+      50% {
+        transform: scale(1.05);
+      }
+      100% {
+        transform: scale(1);
+      }
+    }
+    
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #f0f8ff;
+      overflow: hidden;
+      font-family: Arial, sans-serif;
+    }
+    #star-map {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #controls {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background-color: rgba(255, 255, 255, 0.9);
+      color: #333;
+      padding: 10px;
+      border-radius: 8px;
+      z-index: 100;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+    #grade-selector {
+      margin-bottom: 10px;
+    }
+    #word-info {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%) translateY(20px) scale(0.98);
+      width: min(92vw, 420px);
+      max-height: 70vh;
+      overflow: hidden;
+      background: linear-gradient(180deg, rgba(14, 20, 47, 0.96), rgba(12, 16, 34, 0.98));
+      color: #ffffff;
+      padding: 18px 20px 22px;
+      border-radius: 22px;
+      z-index: 300;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255,255,255,0.08) inset;
+      backdrop-filter: blur(14px);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.25s ease, opacity 0.25s ease;
+    }
+    #word-info.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+    #word-info.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(20px) scale(0.98);
+    }
+    #word-info h3 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      letter-spacing: 1px;
+    }
+    #word-info p {
+      margin: 8px 0;
+      font-size: 18px;
+      line-height: 1.5;
+    }
+    #word-english {
+      font-size: 28px;
+      font-weight: 700;
+      color: #ffd86b;
+    }
+    #word-chinese {
+      font-size: 20px;
+      color: #cfe6ff;
+    }
+    #word-status {
+      padding-top: 8px;
+      font-size: 16px;
+      color: #9edcff;
+    }
+    #study-modal {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: rgba(255, 255, 255, 0.95);
+      color: #333;
+      padding: 20px;
+      border-radius: 10px;
+      z-index: 200;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    #study-modal.hidden {
+      display: none;
+    }
+    #word-display {
+      font-size: 32px;
+      margin-bottom: 20px;
+    }
+    #options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .option {
+      padding: 15px;
+      background-color: #f0f0f0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 18px;
+      margin-bottom: 10px;
+      transition: all 0.3s ease;
+    }
+    .option:hover {
+      background-color: #e0e0e0;
+    }
+    .option:active {
+      transform: scale(0.98);
+    }
+    .option.correct {
+      background-color: #4caf50;
+      color: white;
+    }
+    .option.incorrect {
+      background-color: #f44336;
+      color: white;
+    }
+    #feedback {
+      font-size: 18px;
+      margin-top: 20px;
+    }
+    #pronounce-btn {
+      margin: 10px 0;
+      padding: 12px 24px;
+      background-color: #2196f3;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.3s ease;
+    }
+    #pronounce-btn:hover {
+      background-color: #1976d2;
+    }
+    #pronounce-btn:active {
+      transform: scale(0.98);
+    }
+    #progress-bar {
+      width: 100%;
+      height: 10px;
+      background-color: rgba(255, 255, 255, 0.2);
+      border-radius: 5px;
+      margin: 15px 0;
+      overflow: hidden;
+    }
+    #progress-fill {
+      height: 100%;
+      background-color: rgba(100, 255, 255, 1);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    #review-modal {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: rgba(255, 255, 255, 0.95);
+      color: #333;
+      padding: 20px;
+      border-radius: 10px;
+      z-index: 200;
+      width: 90%;
+      max-width: 400px;
+      text-align: center;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    #review-modal.hidden {
+      display: none;
+    }
+    #review-word-display {
+      font-size: 32px;
+      margin-bottom: 20px;
+    }
+    #review-options {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    #review-options .option {
+      padding: 15px;
+      background-color: #f0f0f0;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 18px;
+      margin-bottom: 10px;
+      transition: all 0.3s ease;
+    }
+    #review-options .option:hover {
+      background-color: #e0e0e0;
+    }
+    #review-options .option:active {
+      transform: scale(0.98);
+    }
+    #review-options .option.correct {
+      background-color: #4caf50;
+      color: white;
+    }
+    #review-options .option.incorrect {
+      background-color: #f44336;
+      color: white;
+    }
+    #review-feedback {
+      font-size: 18px;
+      margin-top: 20px;
+    }
+    #review-pronounce-btn {
+      margin: 10px 0;
+      padding: 12px 24px;
+      background-color: #2196f3;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.3s ease;
+    }
+    #review-pronounce-btn:hover {
+      background-color: #1976d2;
+    }
+    #review-pronounce-btn:active {
+      transform: scale(0.98);
+    }
+    #review-progress-bar {
+      width: 100%;
+      height: 10px;
+      background-color: rgba(255, 255, 255, 0.2);
+      border-radius: 5px;
+      margin: 15px 0;
+      overflow: hidden;
+    }
+    #review-progress-fill {
+      height: 100%;
+      background-color: rgba(255, 255, 100, 1);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    #review-finish-btn {
+      margin-left: 10px;
+      padding: 12px 24px;
+      background-color: #4caf50;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.3s ease;
+    }
+    #review-finish-btn:hover {
+      background-color: #388e3c;
+    }
+    #review-finish-btn:active {
+      transform: scale(0.98);
+    }
+    #stats-modal {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: rgba(255, 255, 255, 0.95);
+      color: #333;
+      padding: 20px;
+      border-radius: 10px;
+      z-index: 200;
+      width: 90%;
+      max-width: 600px;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    }
+    #stats-modal.hidden {
+      display: none;
+    }
+    #stats-content {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .stats-section {
+      background-color: #f0f0f0;
+      padding: 15px;
+      border-radius: 8px;
+      margin-bottom: 15px;
+    }
+    .stat-item {
+      margin: 10px 0;
+      display: flex;
+      justify-content: space-between;
+    }
+    .stat-label {
+      font-weight: bold;
+    }
+    .progress-container {
+      margin: 15px 0;
+    }
+    .progress-label {
+      margin-bottom: 5px;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 10px;
+      background-color: #e0e0e0;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    #overall-progress-fill {
+      height: 100%;
+      background-color: rgba(100, 255, 255, 1);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    #overall-progress-percent {
+      text-align: right;
+      margin-top: 5px;
+      font-size: 14px;
+    }
+    #grade-progress {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .grade-progress-item {
+      margin: 5px 0;
+    }
+    .grade-progress-bar {
+      width: 100%;
+      height: 8px;
+      background-color: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-top: 5px;
+    }
+    .grade-progress-fill {
+      height: 100%;
+      background-color: rgba(255, 255, 100, 1);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    #achievements {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .achievement-item {
+      background-color: rgba(255, 255, 255, 0.1);
+      padding: 10px;
+      border-radius: 5px;
+      text-align: center;
+    }
+    .achievement-item.unlocked {
+      background-color: rgba(100, 255, 100, 0.2);
+    }
+    .achievement-item.locked {
+      background-color: rgba(100, 100, 100, 0.2);
+      opacity: 0.6;
+    }
+    #stats-close-btn {
+      margin-top: 20px;
+      padding: 12px 24px;
+      background-color: #9e9e9e;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      transition: all 0.3s ease;
+    }
+    #stats-close-btn:hover {
+      background-color: #757575;
+    }
+    #stats-close-btn:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+  <canvas id="star-map"></canvas>
+  <div id="controls">
+    <div id="grade-selector">
+      <label for="grade">年级：</label>
+      <select id="grade">
+        <option value="1">一年级</option>
+        <option value="2">二年级</option>
+        <option value="3">三年级</option>
+        <option value="4">四年级</option>
+        <option value="5">五年级</option>
+        <option value="6">六年级</option>
+      </select>
+    </div>
+    <button id="reset-btn">重置星图</button>
+    <button id="review-btn">复习单词</button>
+    <button id="stats-btn">学习统计</button>
+  </div>
+  <div id="word-info" class="hidden">
+    <h3>单词信息</h3>
+    <p id="word-english"></p>
+    <p id="word-chinese"></p>
+    <p id="word-status"></p>
+  </div>
+  <div id="study-modal" class="hidden">
+    <h2>学习单词</h2>
+    <div id="word-display"></div>
+    <button id="pronounce-btn">🔊 发音</button>
+    <div id="options"></div>
+    <div id="feedback"></div>
+    <div id="progress-bar">
+      <div id="progress-fill"></div>
+    </div>
+    <button id="next-btn">下一个</button>
+  </div>
+  <div id="review-modal" class="hidden">
+    <h2>复习单词</h2>
+    <div id="review-word-display"></div>
+    <button id="review-pronounce-btn">🔊 发音</button>
+    <div id="review-options"></div>
+    <div id="review-feedback"></div>
+    <div id="review-progress-bar">
+      <div id="review-progress-fill"></div>
+    </div>
+    <button id="review-next-btn">下一个</button>
+    <button id="review-finish-btn">完成</button>
+  </div>
+  <div id="stats-modal" class="hidden">
+    <h2>学习统计</h2>
+    <div id="stats-content">
+      <div class="stats-section">
+        <h3>总体进度</h3>
+        <div class="stat-item">
+          <span class="stat-label">总单词数：</span>
+          <span id="total-words"></span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">已学习：</span>
+          <span id="learned-words"></span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">已掌握：</span>
+          <span id="mastered-words"></span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">熟练：</span>
+          <span id="proficient-words"></span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">需复习：</span>
+          <span id="forgotten-words"></span>
+        </div>
+        <div class="progress-container">
+          <div class="progress-label">总体完成度</div>
+          <div class="progress-bar">
+            <div id="overall-progress-fill"></div>
+          </div>
+          <div id="overall-progress-percent"></div>
+        </div>
+      </div>
+      <div class="stats-section">
+        <h3>年级进度</h3>
+        <div id="grade-progress"></div>
+      </div>
+      <div class="stats-section">
+        <h3>成就</h3>
+        <div id="achievements"></div>
+      </div>
+    </div>
+    <button id="stats-close-btn">关闭</button>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>

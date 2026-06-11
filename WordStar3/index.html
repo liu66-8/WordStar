@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f0f8ff">
+  <title>单词星图</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #f0f8ff 0%, #e6f3ff 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .container { max-width: 100%; padding: 10px; min-height: 100vh; display: flex; flex-direction: column; }
+    .header { background: white; border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+    .header h1 { font-size: 20px; color: #333; text-align: center; margin-bottom: 10px; }
+    .grade-selector { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .grade-btn { padding: 8px 15px; border: none; border-radius: 20px; background: #f0f0f0; color: #333; font-size: 14px; cursor: pointer; transition: all 0.3s; }
+    .grade-btn.active { background: #4a90e2; color: white; }
+    .stats-bar { display: flex; justify-content: space-around; margin-top: 10px; padding-top: 10px; border-top: 1px solid #eee; }
+    .stat-item { text-align: center; }
+    .stat-value { font-size: 18px; font-weight: bold; color: #4a90e2; }
+    .stat-label { font-size: 12px; color: #888; }
+    .star-map { flex: 1; background: white; border-radius: 15px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); position: relative; min-height: 300px; }
+    .orbit { position: absolute; border: 1px dashed rgba(0,0,0,0.1); border-radius: 50%; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+    .star { position: absolute; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; cursor: pointer; transition: all 0.3s; box-shadow: 0 2px 5px rgba(0,0,0,0.2); transform: translate(-50%, -50%); }
+    .star:active { transform: translate(-50%, -50%) scale(0.95); }
+    .star.unlearned { background: #b0b0b0; }
+    .star.learning { background: linear-gradient(135deg, #ffa500, #ff8c00); animation: pulse 1.5s infinite; }
+    .star.mastered { background: linear-gradient(135deg, #4a90e2, #357abd); }
+    .star.proficient { background: linear-gradient(135deg, #ff69b4, #ff1493); animation: sparkle 2s infinite; }
+    .star.forgotten { background: linear-gradient(135deg, #ff6347, #dc143c); animation: pulse 1s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.1); } }
+    @keyframes sparkle { 0%, 100% { box-shadow: 0 0 5px rgba(255,105,180,0.5); } 50% { box-shadow: 0 0 15px rgba(255,105,180,0.8); } }
+    .bottom-nav { display: flex; gap: 10px; }
+    .nav-btn { flex: 1; padding: 15px; border: none; border-radius: 10px; font-size: 14px; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .nav-btn.primary { background: #4a90e2; color: white; }
+    .nav-btn.secondary { background: #f0f0f0; color: #333; }
+    .nav-btn:active { transform: scale(0.98); }
+    .modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 20px; }
+    .modal.hidden { display: none; }
+    .modal-content { background: white; border-radius: 15px; padding: 20px; width: 100%; max-width: 400px; max-height: 80vh; overflow-y: auto; }
+    .word-english { font-size: 28px; text-align: center; margin-bottom: 15px; color: #333; }
+    .speak-btn { display: block; width: 100%; padding: 12px; background: #4a90e2; color: white; border: none; border-radius: 10px; font-size: 16px; cursor: pointer; margin-bottom: 15px; }
+    .options { display: flex; flex-direction: column; gap: 10px; }
+    .option { padding: 15px; background: #f5f5f5; border: none; border-radius: 10px; font-size: 16px; cursor: pointer; transition: all 0.3s; }
+    .option:active { transform: scale(0.98); }
+    .option.correct { background: #4caf50; color: white; }
+    .option.incorrect { background: #f44336; color: white; }
+    .feedback { text-align: center; padding: 15px; font-size: 16px; }
+    .progress-bar { height: 8px; background: #e0e0e0; border-radius: 4px; margin: 15px 0; overflow: hidden; }
+    .progress-fill { height: 100%; background: #4a90e2; transition: width 0.3s; }
+    .next-btn { width: 100%; padding: 15px; background: #4caf50; color: white; border: none; border-radius: 10px; font-size: 16px; cursor: pointer; margin-top: 10px; }
+    .close-btn { padding: 10px 20px; background: #9e9e9e; color: white; border: none; border-radius: 8px; cursor: pointer; margin-top: 10px; }
+    .status-legend { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 10px; font-size: 12px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; }
+    .legend-dot { width: 12px; height: 12px; border-radius: 50%; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⭐ 单词星图 ⭐</h1>
+      <div class="grade-selector" id="gradeSelector"></div>
+      <div class="status-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#b0b0b0"></div>未学习</div>
+        <div class="legend-item"><div class="legend-dot" style="background:linear-gradient(135deg,#ffa500,#ff8c00)"></div>学习中</div>
+        <div class="legend-item"><div class="legend-dot" style="background:linear-gradient(135deg,#4a90e2,#357abd)"></div>已掌握</div>
+        <div class="legend-item"><div class="legend-dot" style="background:linear-gradient(135deg,#ff69b4,#ff1493)"></div>熟练</div>
+        <div class="legend-item"><div class="legend-dot" style="background:linear-gradient(135deg,#ff6347,#dc143c)"></div>需复习</div>
+      </div>
+      <div class="stats-bar">
+        <div class="stat-item"><div class="stat-value" id="totalWords">0</div><div class="stat-label">总单词</div></div>
+        <div class="stat-item"><div class="stat-value" id="learnedWords">0</div><div class="stat-label">已学习</div></div>
+        <div class="stat-item"><div class="stat-value" id="masteredWords">0</div><div class="stat-label">已掌握</div></div>
+      </div>
+    </div>
+    <div class="star-map" id="starMap"></div>
+    <div class="bottom-nav">
+      <button class="nav-btn secondary" onclick="showStats()">📊 统计</button>
+      <button class="nav-btn primary" onclick="startReview()">📝 复习</button>
+    </div>
+  </div>
+  <div class="modal hidden" id="studyModal">
+    <div class="modal-content">
+      <div class="word-english" id="wordDisplay">apple</div>
+      <button class="speak-btn" onclick="speakWord()">🔊 发音</button>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="options" id="options"></div>
+      <div class="feedback" id="feedback"></div>
+      <button class="next-btn hidden" id="nextBtn" onclick="nextWord()">下一个 →</button>
+      <button class="close-btn" onclick="closeModal()">关闭</button>
+    </div>
+  </div>
+  <div class="modal hidden" id="statsModal">
+    <div class="modal-content">
+      <h2 style="text-align:center;margin-bottom:15px">📊 学习统计</h2>
+      <div id="statsContent"></div>
+      <button class="close-btn" onclick="closeStats()" style="width:100%;margin-top:15px">关闭</button>
+    </div>
+  </div>
+  <script src="db.js"></script>
+  <script>
+    let stars = [];
+    let currentGrade = 1;
+    let currentWord = null;
+    const STAR_STATUS = { UNLEARNED: 0, LEARNING: 1, MASTERED: 2, PROFICIENT: 3, FORGOTTEN: 4 };
+    
+    function init() {
+      loadStars();
+      renderGradeSelector();
+      renderStarMap();
+      initStarMapEvents();
+      updateStats();
+    }
+    
+    function loadStars() {
+      const words = getWords();
+      const progress = getProgress();
+      stars = words.map((word, index) => {
+        const orbitRadius = word.grade * 35;
+        const gradeOffset = (word.unit - 1) * 0.4;
+        const angle = ((index * 0.3) + gradeOffset) % (Math.PI * 2);
+        const status = progress[word.id] ? progress[word.id].status : STAR_STATUS.UNLEARNED;
+        return { ...word, status, angle, orbitRadius };
+      });
+    }
+    
+    function renderGradeSelector() {
+      const container = document.getElementById('gradeSelector');
+      container.innerHTML = '';
+      for (let i = 1; i <= 6; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'grade-btn' + (i === currentGrade ? ' active' : '');
+        btn.textContent = '年级' + i;
+        btn.onclick = () => selectGrade(i);
+        container.appendChild(btn);
+      }
+    }
+    
+    function selectGrade(grade) {
+      currentGrade = grade;
+      document.querySelectorAll('.grade-btn').forEach((btn, i) => btn.classList.toggle('active', i + 1 === grade));
+      renderStarMap();
+      updateStats();
+    }
+    
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let isDragging = false;
+    let startX, startY;
+    
+    function initStarMapEvents() {
+      const container = document.getElementById('starMap');
+      
+      container.addEventListener('touchstart', handleTouchStart, false);
+      container.addEventListener('touchmove', handleTouchMove, false);
+      container.addEventListener('touchend', handleTouchEnd, false);
+      container.addEventListener('touchcancel', handleTouchEnd, false);
+    }
+    
+    function handleTouchStart(e) {
+      if (e.touches.length === 1) {
+        isDragging = true;
+        startX = e.touches[0].clientX - offsetX;
+        startY = e.touches[0].clientY - offsetY;
+      } else if (e.touches.length === 2) {
+        isDragging = false;
+      }
+    }
+    
+    function handleTouchMove(e) {
+      e.preventDefault();
+      
+      if (e.touches.length === 1 && isDragging) {
+        const clientX = e.touches[0].clientX;
+        const clientY = e.touches[0].clientY;
+        offsetX = clientX - startX;
+        offsetY = clientY - startY;
+        updateStarPositions();
+      } else if (e.touches.length === 2) {
+        const touch1 = e.touches[0];
+        const touch2 = e.touches[1];
+        const distance = Math.hypot(touch2.clientX - touch1.clientX, touch2.clientY - touch1.clientY);
+        const centerX = (touch1.clientX + touch2.clientX) / 2;
+        const centerY = (touch1.clientY + touch2.clientY) / 2;
+        
+        if (!window.prevDistance) {
+          window.prevDistance = distance;
+        } else {
+          const scaleChange = distance / window.prevDistance;
+          scale *= scaleChange;
+          scale = Math.max(0.5, Math.min(3, scale));
+          updateStarPositions();
+          window.prevDistance = distance;
+        }
+      }
+    }
+    
+    function handleTouchEnd() {
+      isDragging = false;
+      window.prevDistance = null;
+    }
+    
+    function renderStarMap() {
+      const container = document.getElementById('starMap');
+      const rect = container.getBoundingClientRect();
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      const maxRadius = Math.min(centerX, centerY) - 30;
+      container.innerHTML = '';
+      const gradeStars = stars.filter(s => s.grade === currentGrade);
+      const maxOrbit = 6 * 35;
+      for (let i = 1; i <= 6; i++) {
+        const orbit = document.createElement('div');
+        orbit.className = 'orbit';
+        orbit.style.width = (i / 6) * maxRadius * 2 + 'px';
+        orbit.style.height = (i / 6) * maxRadius * 2 + 'px';
+        container.appendChild(orbit);
+      }
+      gradeStars.forEach(star => {
+        const baseScale = maxRadius / maxOrbit;
+        const x = centerX + Math.cos(star.angle) * star.orbitRadius * baseScale;
+        const y = centerY + Math.sin(star.angle) * star.orbitRadius * baseScale;
+        const el = document.createElement('div');
+        el.className = 'star ' + getStatusClass(star.status);
+        el.textContent = star.english[0].toUpperCase();
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        el.onclick = () => showStudyModal(star);
+        container.appendChild(el);
+      });
+    }
+    
+    function updateStarPositions() {
+      const container = document.getElementById('starMap');
+      const stars = container.querySelectorAll('.star');
+      stars.forEach(star => {
+        const rect = star.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const relativeX = rect.left - containerRect.left;
+        const relativeY = rect.top - containerRect.top;
+        star.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) scale(${scale})`;
+      });
+    }
+    
+    function getStatusClass(status) { return ['unlearned', 'learning', 'mastered', 'proficient', 'forgotten'][status] || 'unlearned'; }
+    
+    function updateStats() {
+      const gradeStars = stars.filter(s => s.grade === currentGrade);
+      document.getElementById('totalWords').textContent = gradeStars.length;
+      document.getElementById('learnedWords').textContent = gradeStars.filter(s => s.status > STAR_STATUS.UNLEARNED).length;
+      document.getElementById('masteredWords').textContent = gradeStars.filter(s => s.status >= STAR_STATUS.MASTERED).length;
+    }
+    
+    function showStudyModal(star) {
+      currentWord = star;
+      document.getElementById('wordDisplay').textContent = star.english;
+      document.getElementById('feedback').textContent = '';
+      document.getElementById('nextBtn').classList.add('hidden');
+      generateOptions(star);
+      updateModalProgress();
+      document.getElementById('studyModal').classList.remove('hidden');
+    }
+    
+    function generateOptions(star) {
+      const container = document.getElementById('options');
+      container.innerHTML = '';
+      const gradeStars = stars.filter(s => s.grade === currentGrade);
+      const wrongOptions = gradeStars.filter(s => s.id !== star.id).sort(() => Math.random() - 0.5).slice(0, 3).map(s => s.chinese);
+      const options = [star.chinese, ...wrongOptions].sort(() => Math.random() - 0.5);
+      options.forEach(text => {
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        btn.textContent = text;
+        btn.onclick = () => checkAnswer(btn, text === star.chinese);
+        container.appendChild(btn);
+      });
+    }
+    
+    function checkAnswer(btn, isCorrect) {
+      document.querySelectorAll('.option').forEach(b => b.disabled = true);
+      if (isCorrect) {
+        btn.classList.add('correct');
+        document.getElementById('feedback').textContent = '✅ 正确！';
+        updateProgress(currentWord.id, Math.min(currentWord.status + 1, STAR_STATUS.PROFICIENT));
+      } else {
+        btn.classList.add('incorrect');
+        document.querySelectorAll('.option').forEach(b => { if (b.textContent === currentWord.chinese) b.classList.add('correct'); });
+        document.getElementById('feedback').textContent = '❌ 再想想！';
+        updateProgress(currentWord.id, STAR_STATUS.FORGOTTEN);
+      }
+      document.getElementById('nextBtn').classList.remove('hidden');
+    }
+    
+    function updateProgress(wordId, newStatus) {
+      const progress = getProgress();
+      progress[wordId] = { status: newStatus, lastReviewed: Date.now() };
+      localStorage.setItem('progress', JSON.stringify(progress));
+      loadStars();
+      renderStarMap();
+      updateStats();
+    }
+    
+    function updateModalProgress() {
+      const gradeStars = stars.filter(s => s.grade === currentGrade);
+      const learned = gradeStars.filter(s => s.status > STAR_STATUS.UNLEARNED).length;
+      document.getElementById('progressFill').style.width = (gradeStars.length ? learned / gradeStars.length * 100 : 0) + '%';
+    }
+    
+    function nextWord() {
+      closeModal();
+      const gradeStars = stars.filter(s => s.grade === currentGrade && s.status < STAR_STATUS.MASTERED);
+      if (gradeStars.length > 0) showStudyModal(gradeStars[Math.floor(Math.random() * gradeStars.length)]);
+    }
+    
+    function closeModal() { document.getElementById('studyModal').classList.add('hidden'); }
+    
+    function speakWord() {
+      const utterance = new SpeechSynthesisUtterance(currentWord.english);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.9;
+      utterance.pitch = 1.1;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+    }
+    
+    function startReview() {
+      const now = Date.now();
+      const progress = getProgress();
+      const reviewWords = stars.filter(s => {
+        const p = progress[s.id];
+        return p && (p.status === STAR_STATUS.MASTERED || p.status === STAR_STATUS.PROFICIENT) && (now - p.lastReviewed) > 7 * 24 * 60 * 60 * 1000;
+      });
+      if (reviewWords.length === 0) { alert('暂无需要复习的单词，继续学习吧！'); return; }
+      showStudyModal(reviewWords[0]);
+    }
+    
+    function showStats() {
+      const container = document.getElementById('statsContent');
+      let html = '';
+      for (let g = 1; g <= 6; g++) {
+        const gradeStars = stars.filter(s => s.grade === g);
+        const learned = gradeStars.filter(s => s.status > STAR_STATUS.UNLEARNED).length;
+        const percent = gradeStars.length ? Math.round(learned / gradeStars.length * 100) : 0;
+        html += `<div style="margin-bottom:15px"><div style="display:flex;justify-content:space-between"><span>年级${g}</span><span>${learned}/${gradeStars.length}</span></div><div class="progress-bar" style="margin-top:5px"><div class="progress-fill" style="width:${percent}%;background:${percent >= 80 ? '#4caf50' : percent >= 50 ? '#ffa500' : '#f44336'}"></div></div></div>`;
+      }
+      container.innerHTML = html;
+      document.getElementById('statsModal').classList.remove('hidden');
+    }
+    
+    function closeStats() { document.getElementById('statsModal').classList.add('hidden'); }
+    
+    window.onresize = renderStarMap;
+    init();
+  </script>
+</body>
+</html>

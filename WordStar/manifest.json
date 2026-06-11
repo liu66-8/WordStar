@@ -1,0 +1,10 @@
+{
+"name":"单词星图",
+"appid":"HBuilder",
+"version":{
+"name":"1.0.0",
+"code":"1"
+},
+"description":"英语单词学习软件",
+"supportedOrientations":"portrait"
+}

@@ -1,0 +1,21 @@
+{
+  "name": "word-star-map",
+  "productName": "单词星图",
+  "version": "1.0.1",
+  "description": "一款面向小学生的单机英语单词学习软件，以“点亮星空”为核心隐喻",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron .",
+    "build": "electron-builder --win --x64 --dir --publish never",
+    "audio:mp3": "powershell -ExecutionPolicy Bypass -File ./tools/convert-audio.ps1"
+  },
+  "keywords": ["electron", "单词学习", "教育软件"],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "electron": "^20.0.0",
+    "electron-builder": "^23.0.0"
+  },
+  "dependencies": {}
+}

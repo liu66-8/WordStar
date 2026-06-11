@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#f0f8ff">
+  <title>单词星图</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Comic Sans MS', 'Marker Felt', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #f9f7ff 0%, #e8f4fd 50%, #f0f8ff 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .container { max-width: 100%; padding: 15px; min-height: 100vh; display: flex; flex-direction: column; }
+    .header {
+      background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      border: 2px solid #e6f3ff;
+    }
+    .header h1 {
+      font-size: 24px;
+      color: #4a90e2;
+      text-align: center;
+      margin-bottom: 15px;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+      animation: bounce 2s infinite;
+    }
+    @keyframes bounce {
+      0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+      40% { transform: translateY(-5px); }
+      60% { transform: translateY(-3px); }
+    }
+    .grade-selector { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 15px; }
+    .mode-selector { display: flex; gap: 10px; justify-content: center; margin: 15px 0; }
+    .grade-btn {
+      padding: 10px 20px;
+      border: 2px solid #e0e0e0;
+      border-radius: 25px;
+      background: white;
+      color: #333;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .grade-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+    .grade-btn.active {
+      background: linear-gradient(135deg, #4a90e2, #357abd);
+      color: white;
+      border-color: #4a90e2;
+    }
+    .stats-bar {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 15px;
+      padding-top: 15px;
+      border-top: 2px dashed #e6f3ff;
+      background: rgba(74, 144, 226, 0.05);
+      border-radius: 10px;
+      padding: 15px;
+    }
+    .stat-item {
+      text-align: center;
+      padding: 10px;
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+      min-width: 80px;
+    }
+    .stat-value {
+      font-size: 20px;
+      font-weight: bold;
+      color: #4a90e2;
+      margin-bottom: 5px;
+    }
+    .stat-label {
+      font-size: 12px;
+      color: #888;
+      font-weight: bold;
+    }
+    .star-map {
+      flex: 1;
+      background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      position: relative;
+      min-height: 350px;
+      border: 2px solid #e6f3ff;
+    }
+    .orbit {
+      position: absolute;
+      border: 2px dashed rgba(74, 144, 226, 0.3);
+      border-radius: 50%;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      animation: rotate 60s linear infinite;
+    }
+    @keyframes rotate {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+    .star {
+      position: absolute;
+      width: 35px;
+      height: 35px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: bold;
+      color: white;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+      transform: translate(-50%, -50%);
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+    }
+    .star:active {
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+    .star.unlearned { background: linear-gradient(135deg, #b0b0b0, #999999); }
+    .star.learning { background: linear-gradient(135deg, #ffa500, #ff8c00); animation: pulse 1.5s infinite; }
+    .star.mastered { background: linear-gradient(135deg, #4a90e2, #357abd); }
+    .star.proficient { background: linear-gradient(135deg, #ff69b4, #ff1493); animation: sparkle 2s infinite; }
+    .star.forgotten { background: linear-gradient(135deg, #ff6347, #dc143c); animation: pulse 1s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      50% { opacity: 0.8; transform: translate(-50%, -50%) scale(1.1); box-shadow: 0 0 15px rgba(255,165,0,0.5); }
+    }
+    @keyframes sparkle {
+      0%, 100% { box-shadow: 0 0 5px rgba(255,105,180,0.5); }
+      50% { box-shadow: 0 0 20px rgba(255,105,180,0.8); transform: translate(-50%, -50%) scale(1.05); }
+    }
+    .bottom-nav { display: flex; gap: 15px; }
+    .nav-btn {
+      flex: 1;
+      padding: 18px;
+      border: none;
+      border-radius: 15px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    .nav-btn.primary {
+      background: linear-gradient(135deg, #4a90e2, #357abd);
+      color: white;
+    }
+    .nav-btn.secondary {
+      background: linear-gradient(135deg, #f0f0f0, #e0e0e0);
+      color: #333;
+    }
+    .nav-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(0,0,0,0.15);
+    }
+    .nav-btn:active {
+      transform: scale(0.98);
+    }
+    .modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 20px;
+      animation: fadeIn 0.3s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .modal.hidden { display: none; }
+    .modal-content {
+      background: linear-gradient(135deg, #ffffff 0%, #f8f9ff 100%);
+      border-radius: 20px;
+      padding: 25px;
+      width: 100%;
+      max-width: 400px;
+      max-height: 80vh;
+      overflow-y: auto;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      border: 3px solid #e6f3ff;
+      animation: slideIn 0.3s ease;
+    }
+    @keyframes slideIn {
+      from { transform: translateY(-50px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .word-english {
+      font-size: 36px;
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 20px;
+      color: #4a90e2;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+    }
+    .speak-btn {
+      display: block;
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, #4a90e2, #357abd);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 10px rgba(74, 144, 226, 0.3);
+      transition: all 0.3s;
+    }
+    .speak-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(74, 144, 226, 0.4);
+    }
+    .speak-btn:active {
+      transform: scale(0.98);
+    }
+    .options { display: flex; flex-direction: column; gap: 12px; }
+    .option {
+      padding: 18px;
+      background: white;
+      border: 2px solid #e0e0e0;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .option:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+    }
+    .option:active { transform: scale(0.98); }
+    .option.correct {
+      background: linear-gradient(135deg, #4caf50, #45a049);
+      color: white;
+      border-color: #4caf50;
+    }
+    .option.incorrect {
+      background: linear-gradient(135deg, #f44336, #d32f2f);
+      color: white;
+      border-color: #f44336;
+    }
+    .feedback {
+      text-align: center;
+      padding: 20px;
+      font-size: 18px;
+      font-weight: bold;
+      background: rgba(74, 144, 226, 0.1);
+      border-radius: 10px;
+      margin: 15px 0;
+    }
+    .progress-bar {
+      height: 10px;
+      background: #e0e0e0;
+      border-radius: 5px;
+      margin: 20px 0;
+      overflow: hidden;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4a90e2, #357abd);
+      transition: width 0.5s ease;
+      box-shadow: 0 0 10px rgba(74, 144, 226, 0.5);
+    }
+    .next-btn {
+      width: 100%;
+      padding: 18px;
+      background: linear-gradient(135deg, #4caf50, #45a049);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 15px;
+      box-shadow: 0 4px 10px rgba(76, 175, 80, 0.3);
+      transition: all 0.3s;
+    }
+    .next-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(76, 175, 80, 0.4);
+    }
+    .close-btn {
+      width: 100%;
+      padding: 15px;
+      background: linear-gradient(135deg, #9e9e9e, #757575);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 15px;
+      box-shadow: 0 4px 10px rgba(158, 158, 158, 0.3);
+      transition: all 0.3s;
+    }
+    .close-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(158, 158, 158, 0.4);
+    }
+    .status-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 15px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .legend-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⭐ 单词星图 ⭐</h1>
+      <div class="grade-selector" id="gradeSelector"></div>
+      <div class="mode-selector" style="display:flex;gap:8px;justify-content:center;margin:10px 0;">
+        <button class="grade-btn active" onclick="switchMode('words')">📚 单词</button>
+        <button class="grade-btn" onclick="switchMode('letters')">🔤 字母</button>
+      </div>
+      <div class="status-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#b0b0b0"></div>未学习</div>
+        <div class="legend-item"><div class="legend-dot" style="background:linear-gradient(135deg,#ffa500,#ff8c00)"></div>学习中</div>
+        <div class="legend-item"><div class="legend-dot" style="background:linear-gradient(135deg,#4a90e2,#357abd)"></div>已掌握</div>
+        <div class="legend-item"><div class="legend-dot" style="background:linear-gradient(135deg,#ff69b4,#ff1493)"></div>熟练</div>
+        <div class="legend-item"><div class="legend-dot" style="background:linear-gradient(135deg,#ff6347,#dc143c)"></div>需复习</div>
+      </div>
+      <div class="stats-bar">
+        <div class="stat-item"><div class="stat-value" id="totalWords">0</div><div class="stat-label">总单词</div></div>
+        <div class="stat-item"><div class="stat-value" id="learnedWords">0</div><div class="stat-label">已学习</div></div>
+        <div class="stat-item"><div class="stat-value" id="masteredWords">0</div><div class="stat-label">已掌握</div></div>
+      </div>
+    </div>
+    <div class="star-map" id="starMap"></div>
+    <div class="bottom-nav">
+      <button class="nav-btn secondary" onclick="showStats()">📊 统计</button>
+      <button class="nav-btn primary" onclick="startReview()">📝 复习</button>
+    </div>
+  </div>
+  <div class="modal hidden" id="studyModal">
+    <div class="modal-content">
+      <div class="word-english" id="wordDisplay">apple</div>
+      <button class="speak-btn" onclick="speakWord()">🔊 发音</button>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="options" id="options"></div>
+      <div class="feedback" id="feedback"></div>
+      <button class="next-btn hidden" id="nextBtn" onclick="nextWord()">下一个 →</button>
+      <button class="close-btn" onclick="closeModal()">关闭</button>
+    </div>
+  </div>
+  <div class="modal hidden" id="statsModal">
+    <div class="modal-content">
+      <h2 style="text-align:center;margin-bottom:15px">📊 学习统计</h2>
+      <div id="statsContent"></div>
+      <button class="close-btn" onclick="closeStats()" style="width:100%;margin-top:15px">关闭</button>
+    </div>
+  </div>
+  <script src="db.js"></script>
+  <script>
+    let stars = [];
+    let letters = [];
+    let currentGrade = 1;
+    let currentWord = null;
+    let currentMode = 'words';
+    const STAR_STATUS = { UNLEARNED: 0, LEARNING: 1, MASTERED: 2, PROFICIENT: 3, FORGOTTEN: 4 };
+    
+    const alphabet = [
+      { id: 'A', letter: 'A', sound: 'ei', example: 'apple' },
+      { id: 'B', letter: 'B', sound: 'bi:', example: 'ball' },
+      { id: 'C', letter: 'C', sound: 'si:', example: 'cat' },
+      { id: 'D', letter: 'D', sound: 'di:', example: 'dog' },
+      { id: 'E', letter: 'E', sound: 'i:', example: 'egg' },
+      { id: 'F', letter: 'F', sound: 'ef', example: 'fish' },
+      { id: 'G', letter: 'G', sound: 'dʒi:', example: 'girl' },
+      { id: 'H', letter: 'H', sound: 'eɪtʃ', example: 'hat' },
+      { id: 'I', letter: 'I', sound: 'aɪ', example: 'ice' },
+      { id: 'J', letter: 'J', sound: 'dʒeɪ', example: 'juice' },
+      { id: 'K', letter: 'K', sound: 'keɪ', example: 'kite' },
+      { id: 'L', letter: 'L', sound: 'el', example: 'lion' },
+      { id: 'M', letter: 'M', sound: 'em', example: 'monkey' },
+      { id: 'N', letter: 'N', sound: 'en', example: 'nose' },
+      { id: 'O', letter: 'O', sound: 'əʊ', example: 'orange' },
+      { id: 'P', letter: 'P', sound: 'pi:', example: 'pen' },
+      { id: 'Q', letter: 'Q', sound: 'kju:', example: 'queen' },
+      { id: 'R', letter: 'R', sound: 'ɑː', example: 'rabbit' },
+      { id: 'S', letter: 'S', sound: 'es', example: 'sun' },
+      { id: 'T', letter: 'T', sound: 'ti:', example: 'tiger' },
+      { id: 'U', letter: 'U', sound: 'juː', example: 'umbrella' },
+      { id: 'V', letter: 'V', sound: 'vi:', example: 'van' },
+      { id: 'W', letter: 'W', sound: 'ˈdʌbljuː', example: 'water' },
+      { id: 'X', letter: 'X', sound: 'eks', example: 'box' },
+      { id: 'Y', letter: 'Y', sound: 'waɪ', example: 'yellow' },
+      { id: 'Z', letter: 'Z', sound: 'zed', example: 'zebra' }
+    ];
+    
+    function init() {
+      loadStars();
+      renderGradeSelector();
+      renderStarMap();
+      initStarMapEvents();
+      updateStats();
+    }
+    
+    function loadStars() {
+      const words = getWords();
+      const progress = getProgress();
+      stars = words.map((word, index) => {
+        const orbitRadius = word.grade * 35;
+        const gradeOffset = (word.unit - 1) * 0.4;
+        const angle = ((index * 0.3) + gradeOffset) % (Math.PI * 2);
+        const status = progress[word.id] ? progress[word.id].status : STAR_STATUS.UNLEARNED;
+        return { ...word, status, angle, orbitRadius };
+      });
+    }
+    
+    function renderGradeSelector() {
+      const container = document.getElementById('gradeSelector');
+      container.innerHTML = '';
+      for (let i = 1; i <= 6; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'grade-btn' + (i === currentGrade ? ' active' : '');
+        btn.textContent = '年级' + i;
+        btn.onclick = () => selectGrade(i);
+        container.appendChild(btn);
+      }
+    }
+    
+    function selectGrade(grade) {
+      currentGrade = grade;
+      document.querySelectorAll('.grade-btn').forEach((btn, i) => btn.classList.toggle('active', i + 1 === grade));
+      renderStarMap();
+      updateStats();
+    }
+    
+    let scale = 1;
+    let offsetX = 0;
+    let offsetY = 0;
+    let isDragging = false;
+    let startX, startY;
+    
+    function initStarMapEvents() {
+      const container = document.getElementById('starMap');
+      
+      container.addEventListener('touchstart', handleTouchStart, false);
+      container.addEventListener('touchmove', handleTouchMove, false);
+      container.addEventListener('touchend', handleTouchEnd, false);
+      container.addEventListener('touchcancel', handleTouchEnd, false);
+    }
+    
+    function handleTouchStart(e) {
+      if (e.touches.length === 1) {
+        isDragging = true;
+        startX = e.touches[0].clientX - offsetX;
+        startY = e.touches[0].clientY - offsetY;
+      } else if (e.touches.length === 2) {
+        isDragging = false;
+      }
+    }
+    
+    function handleTouchMove(e) {
+      e.preventDefault();
+      
+      if (e.touches.length === 1 && isDragging) {
+        const clientX = e.touches[0].clientX;
+        const clientY = e.touches[0].clientY;
+        offsetX = clientX - startX;
+        offsetY = clientY - startY;
+        updateStarPositions();
+      } else if (e.touches.length === 2) {
+        const touch1 = e.touches[0];
+        const touch2 = e.touches[1];
+        const distance = Math.hypot(touch2.clientX - touch1.clientX, touch2.clientY - touch1.clientY);
+        const centerX = (touch1.clientX + touch2.clientX) / 2;
+        const centerY = (touch1.clientY + touch2.clientY) / 2;
+        
+        if (!window.prevDistance) {
+          window.prevDistance = distance;
+        } else {
+          const scaleChange = distance / window.prevDistance;
+          scale *= scaleChange;
+          scale = Math.max(0.5, Math.min(3, scale));
+          updateStarPositions();
+          window.prevDistance = distance;
+        }
+      }
+    }
+    
+    function handleTouchEnd() {
+      isDragging = false;
+      window.prevDistance = null;
+    }
+    
+    function renderStarMap() {
+      const container = document.getElementById('starMap');
+      const rect = container.getBoundingClientRect();
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      const maxRadius = Math.min(centerX, centerY) - 30;
+      container.innerHTML = '';
+      const gradeStars = stars.filter(s => s.grade === currentGrade);
+      const maxOrbit = 6 * 35;
+      for (let i = 1; i <= 6; i++) {
+        const orbit = document.createElement('div');
+        orbit.className = 'orbit';
+        orbit.style.width = (i / 6) * maxRadius * 2 + 'px';
+        orbit.style.height = (i / 6) * maxRadius * 2 + 'px';
+        container.appendChild(orbit);
+      }
+      gradeStars.forEach(star => {
+        const baseScale = maxRadius / maxOrbit;
+        const x = centerX + Math.cos(star.angle) * star.orbitRadius * baseScale;
+        const y = centerY + Math.sin(star.angle) * star.orbitRadius * baseScale;
+        const el = document.createElement('div');
+        el.className = 'star ' + getStatusClass(star.status);
+        el.textContent = star.english[0].toUpperCase();
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        el.onclick = () => showStudyModal(star);
+        container.appendChild(el);
+      });
+    }
+    
+    function updateStarPositions() {
+      const container = document.getElementById('starMap');
+      const stars = container.querySelectorAll('.star');
+      stars.forEach(star => {
+        const rect = star.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const relativeX = rect.left - containerRect.left;
+        const relativeY = rect.top - containerRect.top;
+        star.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px)) scale(${scale})`;
+      });
+    }
+    
+    function getStatusClass(status) { return ['unlearned', 'learning', 'mastered', 'proficient', 'forgotten'][status] || 'unlearned'; }
+    
+    function updateStats() {
+      const gradeStars = stars.filter(s => s.grade === currentGrade);
+      document.getElementById('totalWords').textContent = gradeStars.length;
+      document.getElementById('learnedWords').textContent = gradeStars.filter(s => s.status > STAR_STATUS.UNLEARNED).length;
+      document.getElementById('masteredWords').textContent = gradeStars.filter(s => s.status >= STAR_STATUS.MASTERED).length;
+    }
+    
+    function showStudyModal(star) {
+      currentWord = star;
+      document.getElementById('wordDisplay').textContent = star.english;
+      document.getElementById('feedback').textContent = '';
+      document.getElementById('nextBtn').classList.add('hidden');
+      generateOptions(star);
+      updateModalProgress();
+      document.getElementById('studyModal').classList.remove('hidden');
+    }
+    
+    function generateOptions(star) {
+      const container = document.getElementById('options');
+      container.innerHTML = '';
+      const gradeStars = stars.filter(s => s.grade === currentGrade);
+      const wrongOptions = gradeStars.filter(s => s.id !== star.id).sort(() => Math.random() - 0.5).slice(0, 3).map(s => s.chinese);
+      const options = [star.chinese, ...wrongOptions].sort(() => Math.random() - 0.5);
+      options.forEach(text => {
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        btn.textContent = text;
+        btn.onclick = () => checkAnswer(btn, text === star.chinese);
+        container.appendChild(btn);
+      });
+    }
+    
+    function checkAnswer(btn, isCorrect) {
+      document.querySelectorAll('.option').forEach(b => b.disabled = true);
+      if (isCorrect) {
+        btn.classList.add('correct');
+        document.getElementById('feedback').textContent = '✅ 正确！';
+        updateProgress(currentWord.id, Math.min(currentWord.status + 1, STAR_STATUS.PROFICIENT));
+      } else {
+        btn.classList.add('incorrect');
+        document.querySelectorAll('.option').forEach(b => { if (b.textContent === currentWord.chinese) b.classList.add('correct'); });
+        document.getElementById('feedback').textContent = '❌ 再想想！';
+        updateProgress(currentWord.id, STAR_STATUS.FORGOTTEN);
+      }
+      document.getElementById('nextBtn').classList.remove('hidden');
+    }
+    
+    function updateProgress(wordId, newStatus) {
+      const progress = getProgress();
+      progress[wordId] = { status: newStatus, lastReviewed: Date.now() };
+      localStorage.setItem('progress', JSON.stringify(progress));
+      loadStars();
+      renderStarMap();
+      updateStats();
+    }
+    
+    function updateModalProgress() {
+      const gradeStars = stars.filter(s => s.grade === currentGrade);
+      const learned = gradeStars.filter(s => s.status > STAR_STATUS.UNLEARNED).length;
+      document.getElementById('progressFill').style.width = (gradeStars.length ? learned / gradeStars.length * 100 : 0) + '%';
+    }
+    
+    function nextWord() {
+      closeModal();
+      const gradeStars = stars.filter(s => s.grade === currentGrade && s.status < STAR_STATUS.MASTERED);
+      if (gradeStars.length > 0) showStudyModal(gradeStars[Math.floor(Math.random() * gradeStars.length)]);
+    }
+    
+    function closeModal() { document.getElementById('studyModal').classList.add('hidden'); }
+    
+    function speakWord() {
+      if (currentMode === 'letters' && currentWord) {
+        const utterance = new SpeechSynthesisUtterance(currentWord.letter);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.8;
+        utterance.pitch = 1.2;
+        utterance.volume = 1;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(utterance);
+      } else if (currentWord) {
+        const utterance = new SpeechSynthesisUtterance(currentWord.english);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.9;
+        utterance.pitch = 1.1;
+        utterance.volume = 1;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(utterance);
+      }
+    }
+    
+    function speakLetterSound(letter) {
+      const utterance = new SpeechSynthesisUtterance(letter.letter);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.8;
+      utterance.pitch = 1.2;
+      utterance.volume = 1;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+    }
+    
+    function startReview() {
+      const now = Date.now();
+      const progress = getProgress();
+      const reviewWords = stars.filter(s => {
+        const p = progress[s.id];
+        return p && (p.status === STAR_STATUS.MASTERED || p.status === STAR_STATUS.PROFICIENT) && (now - p.lastReviewed) > 7 * 24 * 60 * 60 * 1000;
+      });
+      if (reviewWords.length === 0) { alert('暂无需要复习的单词，继续学习吧！'); return; }
+      showStudyModal(reviewWords[0]);
+    }
+    
+    function showStats() {
+      const container = document.getElementById('statsContent');
+      let html = '';
+      for (let g = 1; g <= 6; g++) {
+        const gradeStars = stars.filter(s => s.grade === g);
+        const learned = gradeStars.filter(s => s.status > STAR_STATUS.UNLEARNED).length;
+        const percent = gradeStars.length ? Math.round(learned / gradeStars.length * 100) : 0;
+        html += `<div style="margin-bottom:15px"><div style="display:flex;justify-content:space-between"><span>年级${g}</span><span>${learned}/${gradeStars.length}</span></div><div class="progress-bar" style="margin-top:5px"><div class="progress-fill" style="width:${percent}%;background:${percent >= 80 ? '#4caf50' : percent >= 50 ? '#ffa500' : '#f44336'}"></div></div></div>`;
+      }
+      container.innerHTML = html;
+      document.getElementById('statsModal').classList.remove('hidden');
+    }
+    
+    function switchMode(mode) {
+      currentMode = mode;
+      document.querySelectorAll('.mode-selector button').forEach(btn => btn.classList.remove('active'));
+      event.target.classList.add('active');
+      
+      if (mode === 'letters') {
+        loadLetters();
+        renderLetterMap();
+        updateStats();
+      } else {
+        loadStars();
+        renderStarMap();
+        updateStats();
+      }
+    }
+    
+    function loadLetters() {
+      const progress = getProgress();
+      letters = alphabet.map((letter, index) => {
+        const angle = (index / alphabet.length) * Math.PI * 2;
+        const orbitRadius = 150;
+        const status = progress[letter.id] ? progress[letter.id].status : STAR_STATUS.UNLEARNED;
+        return {
+          ...letter,
+          status,
+          angle,
+          orbitRadius
+        };
+      });
+    }
+    
+    function renderLetterMap() {
+      const container = document.getElementById('starMap');
+      const rect = container.getBoundingClientRect();
+      const centerX = rect.width / 2;
+      const centerY = rect.height / 2;
+      container.innerHTML = '';
+      
+      const orbit = document.createElement('div');
+      orbit.className = 'orbit';
+      orbit.style.width = 350 + 'px';
+      orbit.style.height = 350 + 'px';
+      container.appendChild(orbit);
+      
+      letters.forEach((letter, index) => {
+        const angle = (index / letters.length) * Math.PI * 2;
+        const orbitRadius = 175;
+        const x = centerX + Math.cos(angle) * orbitRadius;
+        const y = centerY + Math.sin(angle) * orbitRadius;
+        const el = document.createElement('div');
+        el.className = 'star ' + getStatusClass(letter.status);
+        el.textContent = letter.letter;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        el.style.width = '50px';
+        el.style.height = '50px';
+        el.style.fontSize = '22px';
+        el.style.marginLeft = '-25px';
+        el.style.marginTop = '-25px';
+        el.style.transform = 'translate(0, 0) scale(1)';
+        el.onclick = () => showLetterModal(letter);
+        container.appendChild(el);
+      });
+    }
+    
+    function showLetterModal(letter) {
+      currentWord = letter;
+      document.getElementById('wordDisplay').textContent = letter.letter;
+      document.getElementById('feedback').innerHTML = `<div style="text-align:center;line-height:1.5;">
+        <div>发音: ${letter.sound}</div>
+        <div>例词: ${letter.example}</div>
+        <button onclick="speakWord()" style="margin-top:10px;padding:8px 16px;background:#4a90e2;color:white;border:none;border-radius:8px;font-size:14px;">🔊 听字母发音</button>
+        <button onclick="speakWordExample('${letter.example}')" style="margin-top:5px;padding:8px 16px;background:#4caf50;color:white;border:none;border-radius:8px;font-size:14px;">🔊 听例词发音</button>
+      </div>`;
+      document.getElementById('options').innerHTML = '';
+      document.getElementById('nextBtn').classList.add('hidden');
+      updateModalProgress();
+      document.getElementById('studyModal').classList.remove('hidden');
+    }
+    
+    function speakWordExample(example) {
+      const utterance = new SpeechSynthesisUtterance(example);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.9;
+      utterance.pitch = 1.1;
+      utterance.volume = 1;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(utterance);
+    }
+    
+    function updateStats() {
+      if (currentMode === 'letters') {
+        document.getElementById('totalWords').textContent = letters.length;
+        document.getElementById('learnedWords').textContent = letters.filter(l => l.status > STAR_STATUS.UNLEARNED).length;
+        document.getElementById('masteredWords').textContent = letters.filter(l => l.status >= STAR_STATUS.MASTERED).length;
+      } else {
+        const gradeStars = stars.filter(s => s.grade === currentGrade);
+        document.getElementById('totalWords').textContent = gradeStars.length;
+        document.getElementById('learnedWords').textContent = gradeStars.filter(s => s.status > STAR_STATUS.UNLEARNED).length;
+        document.getElementById('masteredWords').textContent = gradeStars.filter(s => s.status >= STAR_STATUS.MASTERED).length;
+      }
+    }
+    
+    function closeStats() { document.getElementById('statsModal').classList.add('hidden'); }
+    
+    window.onresize = function() {
+      if (currentMode === 'letters') {
+        renderLetterMap();
+      } else {
+        renderStarMap();
+      }
+    };
+    
+    init();
+  </script>
+</body>
+</html>
